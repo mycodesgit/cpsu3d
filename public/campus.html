@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CPSU campus in 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f1,#0f1712);--ink:light-dark(#14201a,#e6efe8);--band:#14432a;--acc:#f2b705;--card:light-dark(#ffffff,#18241d);--line:light-dark(#d5ddd3,#2c3a31)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+button,input{font:inherit}
+button{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+
+header{background:var(--band);color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+header h1{margin:0;font-size:24px;line-height:1.05;font-weight:700}
+header p{margin:2px 0 0;font-size:14px;opacity:.85}
+header .tools{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+header button{background:#1f5a39;border-color:#2f7550;color:#fff}
+header button.on{background:var(--acc);border-color:var(--acc);color:#14201a}
+
+#view{position:relative;flex:1;overflow:hidden;background:#cfe3ee}
+#view canvas{display:block;touch-action:none}
+#lbls{position:absolute!important;inset:0;pointer-events:none}
+.lbl{background:rgba(20,67,42,.88);color:#fff;font:600 13px/1.2 Barlow,sans-serif;padding:3px 7px;border-radius:5px;white-space:nowrap}
+#load{position:absolute;inset:0;display:grid;place-items:center;font-weight:600;color:#14432a;text-align:center;padding:16px}
+#note{position:absolute;left:12px;bottom:12px;max-width:min(440px,calc(100% - 24px));background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:13px}
+#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#14201a;color:#fff;padding:8px 14px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+
+#panel{position:absolute;right:12px;top:12px;width:300px;max-width:calc(100% - 24px);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;display:none;box-shadow:0 6px 24px rgba(0,0,0,.18);z-index:5}
+#panel.open{display:block}
+#panel h2{margin:0 0 8px;font-size:18px}
+#panel label{display:grid;grid-template-columns:70px minmax(0,1fr) 46px;align-items:center;gap:8px;font-size:14px;margin:6px 0}
+#panel input[type=range]{width:100%;accent-color:#1f5a39;height:28px}
+#panel input[type=text]{grid-column:2/4;min-height:40px;font-size:16px;border:1px solid var(--line);border-radius:6px;padding:0 8px;background:var(--bg);color:var(--ink)}
+#panel output{text-align:right;font-variant-numeric:tabular-nums}
+#panel .row{display:flex;gap:8px;margin-top:10px}
+#panel .row button{flex:1}
+#panel small{display:block;margin-top:8px;opacity:.75}
+#bDel{color:light-dark(#b3261e,#ff9a92)}
+
+#copyBox{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;place-items:center;z-index:9}
+#copyBox.open{display:grid}
+#copyBox>div{background:var(--card);padding:14px;border-radius:10px;width:min(560px,92vw)}
+#copyBox p{margin:0 0 8px}
+#copyBox textarea{width:100%;height:260px;font:13px/1.4 ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+#copyBox .row{margin-top:8px;text-align:right}
+@media(max-width:600px){#panel{top:auto;bottom:12px;left:12px;width:auto}#note{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<header>
+  <div><h1>CPSU campus in 3D</h1><p>Central Philippines State University, Kabankalan City</p></div>
+  <div class="tools">
+    <button id="bAdd">Add building</button>
+    <button id="bLbl" class="on" aria-pressed="true">Labels</button>
+    <button id="bTop">Top view</button>
+    <button id="b3d">3D view</button>
+    <button id="bCopy">Copy layout</button>
+    <button id="bReset">Reset</button>
+  </div>
+</header>
+
+<div id="view">
+  <div id="load">Loading the 3D campus…</div>
+  <div id="note">Traced by hand from a Google Maps screenshot, at about 1 map pixel = 1 m. Positions, sizes and heights are approximate. Click any building to fix it.</div>
+  <aside id="panel" aria-label="Selected building">
+    <h2>Edit building</h2>
+    <label>Name <input type="text" id="fName" autocomplete="off"></label>
+    <label>Height <input type="range" id="fH" min="3" max="40" step="0.1"><output id="oH"></output></label>
+    <label>Length <input type="range" id="fW" min="4" max="140" step="0.1"><output id="oW"></output></label>
+    <label>Width <input type="range" id="fD" min="4" max="80" step="0.1"><output id="oD"></output></label>
+    <label>Turn <input type="range" id="fA" min="-90" max="90" step="1"><output id="oA"></output></label>
+    <div class="row"><button id="bDel">Delete</button><button id="bDone">Done</button></div>
+    <small>Arrow keys move it 1 m (hold Shift for 5 m).</small>
+  </aside>
+  <div id="toast" role="status"></div>
+</div>
+
+<div id="copyBox"><div>
+  <p>Copy didn't work here, so select the text below and copy it yourself.</p>
+  <textarea id="copyTxt" readonly></textarea>
+  <div class="row"><button id="bCloseCopy">Close</button></div>
+</div></div>
+
+<script>
+// Classic script, so it still reports a problem if the Three.js module fails to load.
+setTimeout(() => {
+  const el = document.getElementById('load');
+  if (el) el.textContent = 'The 3D view has not loaded. Check the internet connection (Three.js comes from a CDN) and that WebGL is enabled.';
+}, 15000);
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+const $ = id => document.getElementById(id);
+const view = $('view');
+const OX = 540, OY = 450;                  // 1 screenshot pixel ≈ 1 m; origin near the roundabout
+const P = ([px, py]) => [px - OX, py - OY];
+const KEY = 'cpsu3d.v1';
+
+// ---- Campus data, traced from the map screenshot (pixel coordinates) ----
+// [name, px, py, length, width, turn°, height, roof colour]
+const CAMPUS = [
+  ['College of Arts and Sciences', 540, 330, 78, 16, 28, 9, '#a3362c'],
+  ['University Library', 632, 282, 58, 30, 28, 8, '#9a3f30'],
+  ['Library annex', 662, 266, 18, 12, 28, 6, '#9a3f30'],
+  ['College of Agriculture and Forestry', 668, 208, 32, 16, 28, 7, '#5f86a8'],
+  ['Lab 4', 433, 243, 22, 14, 28, 6, '#5f86a8'],
+  ['Gymnasium', 370, 315, 52, 28, 30, 12, '#4f78a8'],
+  ['Laboratory', 412, 277, 14, 36, 30, 7, '#7a8a96'],
+  ['CPSU Mini Hotel', 492, 545, 26, 14, -58, 9, '#4f78a8'],
+  ['Main building', 616, 470, 46, 24, -58, 10, '#8a3b2e'],
+  ['Building', 642, 424, 20, 18, 30, 7, '#8a3b2e'],
+  ['Building', 588, 432, 16, 10, 0, 6, '#7a8a96'],
+  ['Building', 578, 560, 24, 18, -58, 7, '#4f78a8'],
+  ['College of Engineering', 452, 600, 22, 14, -58, 8, '#4f78a8'],
+  ['Engineering Building', 468, 700, 72, 15, -58, 10, '#4f78a8'],
+  ['Alumni Building', 418, 840, 24, 16, -58, 8, '#6b4f9e'],
+  ['CPSU Market', 345, 872, 22, 14, -30, 5, '#7a8a96'],
+  ['San Isidro Labrador Chapel', 425, 100, 14, 24, -30, 9, '#8a3b2e'],
+  ['CPSU Clonal Facility', 96, 545, 18, 12, 0, 5, '#7a8a96'],
+  ['CPSU Poultry', 940, 330, 26, 10, -60, 4, '#9aa3a8']
+];
+const HOUSES = [
+  [125,20],[155,40],[190,45],[240,30],[295,75],[325,80],[355,100],[385,105],[300,108],[272,122],[220,110],[170,100],[130,85],[330,142],[355,215],[310,225],[285,170],[312,162],[372,198],
+  [190,262],[215,255],[245,268],[255,292],[230,302],[195,302],[170,322],[140,410],[170,430],[200,405],[222,452],[240,472],[170,460],[150,500],[110,552],[150,582],[205,600],[252,605],[270,630],[282,660],[300,690],[322,712],[285,716],[250,700],
+  [820,382],[850,400],[880,412],[910,430],[850,440],[800,420],[780,460],[745,430],[705,445],[680,460],[670,500],[720,490],[760,520],[810,510],[850,522],[890,490],[910,520],[840,560],[800,575],[745,575],[700,560],[660,520],[622,550],[600,600],[640,620],[690,620],[720,650],[760,640],[800,620],[850,600],[882,612],[900,560],[860,640],[830,680],[770,690],[740,655],[810,735],
+  [935,185],[965,210],[985,195],[945,240],[910,230],[972,242],[940,272],[962,300],[940,348],[915,362],[890,380],[905,452],[930,472],
+  [300,760],[260,772],[200,790],[425,768],[452,800],[500,782],[470,822]
+];
+const ROADS = [ // [width, colour, points]
+  [14, '#bdb8ac', [[330,875],[612,415]]],
+  [7, '#bdb8ac', [[620,398],[660,352],[652,335],[560,288],[450,232],[340,176],[298,142],[286,100],[215,72],[60,62],[0,66]]],
+  [5, '#bdb8ac', [[372,188],[418,122]]],
+  [5, '#bdb8ac', [[60,62],[78,25],[105,0]]],
+  [6, '#bdb8ac', [[0,205],[110,214],[255,240],[335,250]]],
+  [6, '#bdb8ac', [[322,322],[192,492]]],
+  [6, '#bdb8ac', [[112,445],[200,490],[250,522],[245,545],[175,610],[120,665]]],
+  [5, '#bdb8ac', [[220,638],[300,690],[405,745]]],
+  [10, '#6c6c6c', [[0,455],[30,520],[75,610],[120,670],[180,760],[260,830],[335,872],[430,906]]],
+  [8, '#6c6c6c', [[0,775],[60,735],[100,690],[120,670]]],
+  [6, '#bdb8ac', [[915,585],[975,640],[965,720],[915,830],[895,906]]],
+  [5, '#bdb8ac', [[815,906],[830,845],[900,860],[1000,835],[1050,800]]]
+];
+const CAMPUS_AREA = [[85,45],[120,5],[410,0],[480,70],[560,150],[690,190],[690,260],[790,380],[905,215],[945,165],[1000,195],[935,440],[920,585],[860,690],[830,740],[795,705],[700,650],[620,612],[545,715],[460,770],[405,742],[300,700],[160,645],[95,570],[80,450],[100,350],[78,250],[70,110]];
+const FIELD = [[478,350],[560,392],[528,448],[450,410]];
+const HOUSE_ROOFS = ['#9c3b2c', '#6f8597', '#b0582f', '#4d7b8a', '#8b8f94'];
+
+// Seeded random, so houses and trees look the same on every load
+function rng(s) { return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function defaults() {
+  const r = rng(11), list = [];
+  CAMPUS.forEach(([n, px, py, w, d, a, h, roof]) => {
+    const [x, z] = P([px, py]);
+    list.push({ n, x, z, w, d, a, h, roof, named: n !== 'Building' });
+  });
+  HOUSES.forEach(p => {
+    const [x, z] = P(p);
+    list.push({ n: 'House', x, z, w: +(8 + r() * 5).toFixed(1), d: +(7 + r() * 4).toFixed(1), a: Math.round(r() * 50 - 25), h: +(4 + r() * 3).toFixed(1), roof: HOUSE_ROOFS[Math.floor(r() * 5)], named: false });
+  });
+  return list.map((o, i) => ({ id: i, ...o }));
+}
+
+// ---- Scene ----
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+view.prepend(renderer.domElement);
+const labels = new CSS2DRenderer();
+labels.domElement.id = 'lbls';
+renderer.domElement.after(labels.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#cfe3ee');
+scene.fog = new THREE.Fog('#cfe3ee', 900, 1900);
+const camera = new THREE.PerspectiveCamera(45, 1, 1, 4000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = 1.48;             // stay above the ground
+controls.minDistance = 30; controls.maxDistance = 1600;
+function view3d() { camera.position.set(-260, 360, 520); controls.target.set(40, 0, 0); controls.update(); }
+function viewTop() { camera.position.set(0, 980, 1); controls.target.set(0, 0, 0); controls.update(); }
+view3d();
+
+scene.add(new THREE.HemisphereLight('#ffffff', '#5d7a4a', 1.1));
+const sun = new THREE.DirectionalLight('#fff4e0', 1.9);
+sun.position.set(320, 520, 220);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -650, right: 650, top: 650, bottom: -650, near: 10, far: 1500 });
+sun.shadow.bias = -0.0005;
+scene.add(sun);
+
+// ---- Ground ----
+function flat(pts, color, y) {
+  const shape = new THREE.Shape(pts.map(p => { const [x, z] = P(p); return new THREE.Vector2(x, -z); }));
+  const g = new THREE.ShapeGeometry(shape); g.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 1 }));
+  m.position.y = y; m.receiveShadow = true; scene.add(m);
+}
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2200), new THREE.MeshStandardMaterial({ color: '#46703a', roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -.3; ground.receiveShadow = true; scene.add(ground);
+flat(CAMPUS_AREA, '#93b56f', .05);
+flat(FIELD, '#c9b48a', .3);
+
+// ---- Roads: flat ribbons with round joints ----
+const segs = [];
+function ribbon([x0, z0], [x, z], w, mat, y) {
+  const dx = x - x0, dz = z - z0;
+  const g = new THREE.PlaneGeometry(Math.hypot(dx, dz), w); g.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(g, mat);
+  m.position.set((x + x0) / 2, y, (z + z0) / 2); m.rotation.y = -Math.atan2(dz, dx);
+  m.receiveShadow = true; scene.add(m);
+}
+ROADS.forEach(([w, color, pts], n) => {
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: .95 });
+  const wp = pts.map(P), y = .5 + n * .02;  // small offsets stop crossing roads flickering
+  wp.forEach((p, i) => {
+    const j = new THREE.Mesh(new THREE.CircleGeometry(w / 2, 16), mat);
+    j.rotation.x = -Math.PI / 2; j.position.set(p[0], y, p[1]); j.receiveShadow = true; scene.add(j);
+    if (i === 0) return;
+    ribbon(wp[i - 1], p, w, mat, y);
+    segs.push([...wp[i - 1], ...p, w]);
+  });
+});
+
+// ---- Avenue median, roundabout and flag ----
+{
+  ribbon(P([330, 875]), P([612, 415]), 1.4, new THREE.MeshStandardMaterial({ color: '#7fa35f' }), .9);
+  const [rx, rz] = P([615, 406]);
+  const add = (geo, color, x, y, z) => {
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color }));
+    m.position.set(x, y, z); scene.add(m); return m;
+  };
+  add(new THREE.RingGeometry(5, 12, 32), '#bdb8ac', rx, 1, rz).rotation.x = -Math.PI / 2;
+  add(new THREE.CylinderGeometry(5, 5, 1.4, 24), '#6f9a4f', rx, .7, rz);
+  add(new THREE.CylinderGeometry(.3, .3, 10, 8), '#dddddd', rx, 5, rz);
+  add(new THREE.BoxGeometry(4, 2.4, .1), '#1f5a39', rx + 2.2, 8.6, rz);
+  const d = document.createElement('div');
+  d.className = 'lbl'; d.style.background = '#7d5a00'; d.textContent = 'Central Philippines State University';
+  const l = new CSS2DObject(d); l.position.set(rx, 16, rz); scene.add(l);
+}
+
+// ---- Buildings ----
+const BOX = new THREE.BoxGeometry(1, 1, 1);
+const objs = new Map();
+let bodies = [], state = { b: [] }, sel = null;
+
+function addLabel(rec) {
+  if (rec.label) return;
+  const d = document.createElement('div'); d.className = 'lbl';
+  rec.label = new CSS2DObject(d); rec.g.add(rec.label);
+}
+function build(o) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(BOX, new THREE.MeshStandardMaterial({ color: o.named ? '#efe8d8' : '#e4ddcf', roughness: .9 }));
+  const roof = new THREE.Mesh(BOX, new THREE.MeshStandardMaterial({ color: o.roof, roughness: .7 }));
+  body.castShadow = body.receiveShadow = roof.castShadow = true;
+  body.userData.id = roof.userData.id = o.id;
+  g.add(body, roof); scene.add(g);
+  const rec = { o, g, body, roof, label: null };
+  if (o.named) addLabel(rec);
+  objs.set(o.id, rec); bodies.push(body, roof); place(rec);
+}
+function place({ o, g, body, roof, label }) {
+  g.position.set(o.x, 0, o.z); g.rotation.y = -o.a * Math.PI / 180;
+  body.scale.set(o.w, o.h, o.d); body.position.y = o.h / 2;
+  roof.scale.set(o.w + 1.2, .9, o.d + 1.2); roof.position.y = o.h + .45;
+  if (label) { label.position.y = o.h + 5; label.element.textContent = o.n; }
+}
+function destroy(r) {
+  scene.remove(r.g);
+  r.body.material.dispose(); r.roof.material.dispose();
+  if (r.label) r.label.element.remove();
+  bodies = bodies.filter(b => b !== r.body && b !== r.roof);
+  objs.delete(r.o.id);
+}
+
+// ---- Trees (instanced, kept clear of roads and buildings) ----
+function inPoly(x, z, poly) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i], [xj, zj] = poly[j];
+    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c;
+  }
+  return c;
+}
+function segDist(px, pz, [x0, z0, x1, z1]) {
+  const dx = x1 - x0, dz = z1 - z0, t = Math.max(0, Math.min(1, ((px - x0) * dx + (pz - z0) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(px - x0 - t * dx, pz - z0 - t * dz);
+}
+let trees = [];
+function plantTrees() {
+  trees.forEach(m => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); m.dispose(); });
+  const area = CAMPUS_AREA.map(P), r = rng(5), spots = [];
+  for (let i = 0; i < 7000 && spots.length < 2200; i++) {
+    const x = -560 + r() * 1120, z = -470 + r() * 940;
+    if (r() > (inPoly(x, z, area) ? .07 : .42)) continue;
+    if (segs.some(s => segDist(x, z, s) < s[4] / 2 + 3)) continue;
+    if (state.b.some(o => Math.hypot(x - o.x, z - o.z) < Math.max(o.w, o.d) / 2 + 4)) continue;
+    spots.push([x, z, .7 + r() * .8, r()]);
+  }
+  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(.35, .5, 4, 6), new THREE.MeshStandardMaterial({ color: '#5b4330' }), spots.length);
+  const crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(3.6, 0), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true }), spots.length);
+  crowns.castShadow = true;
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
+  spots.forEach(([x, z, s, k], i) => {
+    m.compose(new THREE.Vector3(x, 2 * s, z), q, new THREE.Vector3(s, s, s)); trunks.setMatrixAt(i, m);
+    m.compose(new THREE.Vector3(x, 6 * s, z), q, new THREE.Vector3(s, s * 1.1, s)); crowns.setMatrixAt(i, m);
+    crowns.setColorAt(i, c.setHSL(.27 + k * .08, .45, .24 + k * .12));
+  });
+  scene.add(trunks, crowns); trees = [trunks, crowns];
+}
+
+// ---- Saving (this browser only) ----
+let saveT;
+function save() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('Could not save in this browser'); } }, 300);
+}
+function loadSaved() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); return s && Array.isArray(s.b) ? s : null; } catch (e) { return null; }
+}
+
+// ---- Editing ----
+const FIELDS = { fH: ['h', 'oH', ' m'], fW: ['w', 'oW', ' m'], fD: ['d', 'oD', ' m'], fA: ['a', 'oA', '°'] };
+function select(id) {
+  if (sel) sel.body.material.emissive.set('#000');
+  sel = id == null ? null : objs.get(id) || null;
+  $('panel').classList.toggle('open', !!sel);
+  if (!sel) return;
+  sel.body.material.emissive.set('#d08a00'); sel.body.material.emissiveIntensity = .45;
+  $('fName').value = sel.o.n;
+  for (const k in FIELDS) { const [p, out, u] = FIELDS[k]; $(k).value = sel.o[p]; $(out).textContent = sel.o[p] + u; }
+}
+for (const k in FIELDS) $(k).addEventListener('input', e => {
+  if (!sel) return;
+  const [p, out, u] = FIELDS[k];
+  sel.o[p] = +e.target.value; $(out).textContent = sel.o[p] + u; place(sel); save();
+});
+$('fName').addEventListener('input', e => {
+  if (!sel) return;
+  sel.o.n = e.target.value; sel.o.named = true; addLabel(sel); place(sel); save();
+});
+$('bDone').addEventListener('click', () => select(null));
+function del() {
+  if (!sel) return;
+  const r = sel; select(null); destroy(r);
+  state.b = state.b.filter(o => o !== r.o); save(); toast('Building deleted');
+}
+$('bDel').addEventListener('click', del);
+$('bAdd').addEventListener('click', () => {
+  const id = state.b.reduce((m, o) => Math.max(m, o.id), -1) + 1;
+  const o = { id, n: 'New building', x: Math.round(controls.target.x), z: Math.round(controls.target.z), w: 24, d: 14, a: 0, h: 8, roof: '#4f78a8', named: true };
+  state.b.push(o); build(o); select(id); save(); toast('Added at the centre of the view');
+});
+addEventListener('keydown', e => {
+  if (!sel || e.target.matches('input,textarea')) return;   // leave arrow keys to focused sliders
+  const step = e.shiftKey ? 5 : 1;
+  const mv = { ArrowUp: [0, -step], ArrowDown: [0, step], ArrowLeft: [-step, 0], ArrowRight: [step, 0] }[e.key];
+  if (mv) { e.preventDefault(); sel.o.x += mv[0]; sel.o.z += mv[1]; place(sel); save(); }
+  else if (e.key === 'Escape') select(null);
+  else if (e.key === 'Delete') del();
+});
+
+// Select on click, but not after a drag
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; document.activeElement?.blur(); });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+  const rc = renderer.domElement.getBoundingClientRect();
+  mouse.set((e.clientX - rc.left) / rc.width * 2 - 1, -(e.clientY - rc.top) / rc.height * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(bodies, false)[0];
+  select(hit ? hit.object.userData.id : null);
+});
+
+// ---- Toolbar ----
+let toastT;
+function toast(t) {
+  $('toast').textContent = t; $('toast').classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('show'), 1800);
+}
+$('bTop').addEventListener('click', viewTop);
+$('b3d').addEventListener('click', view3d);
+$('bLbl').addEventListener('click', e => {
+  const on = e.currentTarget.classList.toggle('on');
+  e.currentTarget.setAttribute('aria-pressed', String(on));
+  labels.domElement.style.display = on ? '' : 'none';
+});
+$('bCopy').addEventListener('click', async () => {
+  const txt = JSON.stringify(state.b.map(({ id, ...o }) => ({ ...o, x: Math.round(o.x), z: Math.round(o.z) })), null, 1);
+  try { await navigator.clipboard.writeText(txt); toast('Layout copied as JSON'); }
+  catch (e) { $('copyTxt').value = txt; $('copyBox').classList.add('open'); $('copyTxt').select(); }
+});
+$('bCloseCopy').addEventListener('click', () => $('copyBox').classList.remove('open'));
+let resetT = null;
+$('bReset').addEventListener('click', () => {
+  const b = $('bReset');
+  if (!resetT) {
+    b.textContent = 'Click again to reset';
+    resetT = setTimeout(() => { resetT = null; b.textContent = 'Reset'; }, 3000);
+    return;
+  }
+  clearTimeout(resetT); resetT = null; b.textContent = 'Reset';
+  select(null); [...objs.values()].forEach(destroy);
+  state = { b: defaults() }; state.b.forEach(build); plantTrees(); save(); toast('Back to the traced layout');
+});
+
+// ---- Run ----
+new ResizeObserver(() => {
+  const w = view.clientWidth, h = view.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h); labels.setSize(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}).observe(view);
+state = loadSaved() || { b: defaults() };
+state.b.forEach(build);
+plantTrees();
+$('load').remove();
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); labels.render(scene, camera); });
+</script>
+</body>
+</html>

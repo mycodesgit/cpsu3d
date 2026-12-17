@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 290" aria-hidden="true">
+  <!-- 503 / System Maintenance: gears, a laptop and a traffic cone -->
+  <path d="M70 150c0-62 55-115 135-115s130 40 130 105-45 125-140 125S70 212 70 150z" fill="#65ac86" fill-opacity=".18"/>
+  <ellipse cx="200" cy="262" rx="150" ry="9" fill="#04401f" fill-opacity=".12"/>
+  <path d="M100 72l2.5 7.5L110 82l-7.5 2.5L100 92l-2.5-7.5L90 82l7.5-2.5z" fill="#f2b705"/>
+  <path d="M345 70l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#f2b705"/>
+
+  <!-- big gear (12 teeth) -->
+  <circle cx="190" cy="118" r="56" fill="none" stroke="#1e7a46" stroke-width="18" stroke-dasharray="14.66 14.66"/>
+  <circle cx="190" cy="118" r="50" fill="#1e7a46"/>
+  <circle cx="190" cy="118" r="20" fill="#e3f1e8"/>
+  <!-- small gear (8 teeth) -->
+  <circle cx="268" cy="80" r="33" fill="none" stroke="#04401f" stroke-width="14" stroke-dasharray="12.96 12.96"/>
+  <circle cx="268" cy="80" r="29" fill="#04401f"/>
+  <circle cx="268" cy="80" r="11" fill="#e3f1e8"/>
+
+  <!-- laptop with progress bar -->
+  <rect x="120" y="170" width="150" height="80" rx="8" fill="#04401f"/>
+  <rect x="130" y="180" width="130" height="62" rx="4" fill="#fff"/>
+  <rect x="146" y="206" width="98" height="10" rx="5" fill="#e3f1e8"/>
+  <rect x="146" y="206" width="60" height="10" rx="5" fill="#65ac86"/>
+  <path d="M104 250h182l-10 12H114z" fill="#1e7a46"/>
+
+  <!-- traffic cone -->
+  <path d="M312 252l18-92h14l18 92z" fill="#f39c12"/>
+  <path d="M322 202h40l4 18h-48z" fill="#fff"/>
+  <path d="M327 178h30l3 12h-36z" fill="#fff"/>
+  <rect x="300" y="250" width="74" height="10" rx="3" fill="#04401f"/>
+
+  <!-- plant -->
+  <g transform="translate(48 232)">
+    <path d="M18 0C6-12 4-34 14-46c10 12 12 32 4 46z" fill="#65ac86"/>
+    <path d="M20 0c2-20 16-32 34-32-2 18-16 30-34 32z" fill="#1e7a46"/>
+    <path d="M16 0C4-6-6-18-6-30 8-28 16-16 16 0z" fill="#2f9a5c"/>
+    <path d="M4 0h32l-4 30H8z" fill="#04401f"/>
+  </g>
+</svg>

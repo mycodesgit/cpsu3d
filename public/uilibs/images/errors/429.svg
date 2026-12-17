@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 290" aria-hidden="true">
+  <!-- 429 Too Many Requests: a speed gauge pushed into the red -->
+  <path d="M70 150c0-62 55-115 135-115s130 40 130 105-45 125-140 125S70 212 70 150z" fill="#65ac86" fill-opacity=".18"/>
+  <ellipse cx="200" cy="262" rx="150" ry="9" fill="#04401f" fill-opacity=".12"/>
+  <g transform="translate(48 232)">
+    <path d="M18 0C6-12 4-34 14-46c10 12 12 32 4 46z" fill="#65ac86"/>
+    <path d="M20 0c2-20 16-32 34-32-2 18-16 30-34 32z" fill="#1e7a46"/>
+    <path d="M16 0C4-6-6-18-6-30 8-28 16-16 16 0z" fill="#2f9a5c"/>
+    <path d="M4 0h32l-4 30H8z" fill="#04401f"/>
+  </g>
+  <path d="M100 72l2.5 7.5L110 82l-7.5 2.5L100 92l-2.5-7.5L90 82l7.5-2.5z" fill="#f2b705"/>
+  <path d="M330 60l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#f2b705"/>
+
+  <!-- gauge body -->
+  <path d="M110 200a100 100 0 0 1 200 0v18a10 10 0 0 1-10 10H120a10 10 0 0 1-10-10z" fill="#04401f"/>
+  <path d="M130 200a80 80 0 0 1 160 0z" fill="#fff"/>
+  <!-- green / gold / red bands -->
+  <path d="M140 200A70 70 0 0 1 175 139.4" fill="none" stroke="#65ac86" stroke-width="14"/>
+  <path d="M175 139.4A70 70 0 0 1 245 139.4" fill="none" stroke="#f2b705" stroke-width="14"/>
+  <path d="M245 139.4A70 70 0 0 1 280 200" fill="none" stroke="#c0392b" stroke-width="14"/>
+  <!-- needle in the red -->
+  <line x1="210" y1="200" x2="266" y2="168" stroke="#04401f" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="210" cy="200" r="13" fill="#04401f"/>
+  <circle cx="210" cy="200" r="5" fill="#f2b705"/>
+
+  <!-- speed lines -->
+  <line x1="320" y1="150" x2="356" y2="150" stroke="#1e7a46" stroke-width="6" stroke-linecap="round"/>
+  <line x1="326" y1="170" x2="368" y2="170" stroke="#65ac86" stroke-width="6" stroke-linecap="round"/>
+  <line x1="320" y1="190" x2="350" y2="190" stroke="#1e7a46" stroke-width="6" stroke-linecap="round"/>
+</svg>

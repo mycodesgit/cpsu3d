@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 290" aria-hidden="true">
+  <!-- 401 Unauthorized: a padlock and a key (sign in first) -->
+  <path d="M70 150c0-62 55-115 135-115s130 40 130 105-45 125-140 125S70 212 70 150z" fill="#65ac86" fill-opacity=".18"/>
+  <ellipse cx="200" cy="262" rx="150" ry="9" fill="#04401f" fill-opacity=".12"/>
+  <g transform="translate(48 232)">
+    <path d="M18 0C6-12 4-34 14-46c10 12 12 32 4 46z" fill="#65ac86"/>
+    <path d="M20 0c2-20 16-32 34-32-2 18-16 30-34 32z" fill="#1e7a46"/>
+    <path d="M16 0C4-6-6-18-6-30 8-28 16-16 16 0z" fill="#2f9a5c"/>
+    <path d="M4 0h32l-4 30H8z" fill="#04401f"/>
+  </g>
+  <path d="M100 72l2.5 7.5L110 82l-7.5 2.5L100 92l-2.5-7.5L90 82l7.5-2.5z" fill="#f2b705"/>
+  <path d="M330 60l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#f2b705"/>
+  <circle cx="352" cy="120" r="4" fill="#65ac86"/>
+
+  <!-- padlock -->
+  <path d="M172 136v-30a38 38 0 0 1 76 0v30" fill="none" stroke="#04401f" stroke-width="15" stroke-linecap="round"/>
+  <rect x="150" y="128" width="120" height="105" rx="16" fill="#1e7a46"/>
+  <rect x="150" y="128" width="120" height="22" rx="11" fill="#2f9a5c"/>
+  <circle cx="210" cy="172" r="13" fill="#04401f"/>
+  <rect x="204" y="176" width="12" height="32" rx="5" fill="#04401f"/>
+
+  <!-- key -->
+  <g transform="rotate(-35 305 185)">
+    <circle cx="305" cy="185" r="18" fill="none" stroke="#f2b705" stroke-width="9"/>
+    <rect x="320" y="181" width="52" height="9" rx="4" fill="#f2b705"/>
+    <rect x="352" y="188" width="7" height="13" rx="2" fill="#f2b705"/>
+    <rect x="363" y="188" width="7" height="9" rx="2" fill="#f2b705"/>
+  </g>
+</svg>

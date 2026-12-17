@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 290" aria-hidden="true">
+  <!-- 403 Access Denied: a shield with a no-entry sign -->
+  <path d="M70 150c0-62 55-115 135-115s130 40 130 105-45 125-140 125S70 212 70 150z" fill="#65ac86" fill-opacity=".18"/>
+  <ellipse cx="200" cy="262" rx="150" ry="9" fill="#04401f" fill-opacity=".12"/>
+  <g transform="translate(48 232)">
+    <path d="M18 0C6-12 4-34 14-46c10 12 12 32 4 46z" fill="#65ac86"/>
+    <path d="M20 0c2-20 16-32 34-32-2 18-16 30-34 32z" fill="#1e7a46"/>
+    <path d="M16 0C4-6-6-18-6-30 8-28 16-16 16 0z" fill="#2f9a5c"/>
+    <path d="M4 0h32l-4 30H8z" fill="#04401f"/>
+  </g>
+  <path d="M100 72l2.5 7.5L110 82l-7.5 2.5L100 92l-2.5-7.5L90 82l7.5-2.5z" fill="#f2b705"/>
+  <path d="M330 60l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#f2b705"/>
+  <circle cx="352" cy="120" r="4" fill="#65ac86"/>
+
+  <!-- shield -->
+  <path d="M210 52l78 28v62c0 54-36 86-78 104-42-18-78-50-78-104V80z" fill="#04401f"/>
+  <path d="M210 68l62 22v52c0 44-28 71-62 87z" fill="#1e7a46"/>
+  <path d="M210 68l-62 22v52c0 44 28 71 62 87z" fill="#2f9a5c"/>
+
+  <!-- no-entry sign -->
+  <circle cx="210" cy="148" r="38" fill="#fff"/>
+  <circle cx="210" cy="148" r="38" fill="none" stroke="#c0392b" stroke-width="9"/>
+  <rect x="186" y="141" width="48" height="14" rx="4" fill="#c0392b"/>
+</svg>
