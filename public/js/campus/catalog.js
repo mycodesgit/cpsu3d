@@ -388,6 +388,43 @@ const facility = {
         for (let i = 0; i <= n; i++) k.box(.2, h, .2, -w / 2 + w * i / n, 0, 0, wall);
         k.box(w, .12, .1, 0, h * .85, 0, roof).box(w, .12, .1, 0, h * .5, 0, roof).box(w, .12, .1, 0, h * .15, 0, roof);
     }),
+    pool: F('Swimming pool', 25, 12, .3, { Water: '#4fb3d9', Deck: '#e6e1d3' }, (k, { w, d, wall, roof }) => {
+        const ww = Math.max(1, w - 3), wd = Math.max(1, d - 3), lanes = Math.max(1, Math.round(wd / 2.5)), list = [];
+        k.box(w, .3, d, 0, 0, 0, roof).box(ww, .32, wd, 0, 0, 0, wall);
+        for (let i = 1; i < lanes; i++) list.push([0, -wd / 2 + wd * i / lanes, ww - 1, .12]);
+        k.lines(list, .33);
+    }),
+    // Farmland: big, so drawn with few parts. People can walk on them.
+    rice_field: F('Rice field', 60, 40, .4, { Paddy: '#a9cf5e', Dikes: '#8c7b52' }, (k, { w, d, h, wall, roof }) => {
+        // Paddies of about 15 m, with dikes between them, and rows of rice across the whole field
+        const gap = .9, nx = Math.max(1, Math.round(w / 15)), nz = Math.max(1, Math.round(d / 15));
+        const pw = (w - gap * (nx + 1)) / nx, pd = (d - gap * (nz + 1)) / nz, rows = [];
+        k.box(w, h * .5, d, 0, 0, 0, roof);
+        for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) k.box(pw, h * .8, pd, -w / 2 + gap + pw / 2 + i * (pw + gap), 0, -d / 2 + gap + pd / 2 + j * (pd + gap), wall);
+        for (let z = -d / 2 + 1.5; z < d / 2 - 1; z += 1.5) rows.push([0, z, w - 2, .35]);
+        k.lines(rows, h * .8 + .02, '#8fbf4a');
+    }),
+    sugarcane: F('Sugarcane field', 50, 30, 3.2, { Cane: '#7fae4a', Soil: '#8a6e4b' }, (k, { w, d, h, wall, roof }) => {
+        k.box(w, .2, d, 0, 0, 0, roof);
+        for (let z = -d / 2 + 1.2; z < d / 2 - .8; z += 2.2) k.box(w - 1.5, h * .8, 1, 0, .2, z, wall).box(w - 1.5, h * .2, 1.6, 0, h * .8, z, '#9cc25a');
+    }),
+    farm_plot: F('Farm plot', 30, 20, .5, { Soil: '#8a6e4b', Crops: '#5f9a3f' }, (k, { w, d, h, wall, roof }) => {
+        k.box(w, .2, d, 0, 0, 0, wall);
+        for (let z = -d / 2 + 1; z < d / 2 - .5; z += 1.6) k.box(w - 1.4, Math.max(.1, h - .2), .7, 0, .2, z, roof);
+    }),
+    firing_range: F('Firing range', 60, 50, 3, { Ground: '#d8cfae', Berm: '#7a6a48' }, (k, { w, d, h, wall, roof }) => {
+        // An earth wall with targets at the back, lanes, and a shed to shoot from at the front
+        const back = -d / 2, front = d / 2, lanes = Math.max(1, Math.floor(w / 5)), lines = [];
+        k.box(w, .2, d, 0, 0, 0, wall).box(w, h, 3, 0, 0, back + 1.5, roof);
+        for (let i = 0; i < lanes; i++) {
+            const x = -w / 2 + w * (i + .5) / lanes;
+            k.box(.1, 1.2, .1, x, .2, back + 4.5, WOOD).box(1.2, 1.4, .12, x, 1.4, back + 4.5, '#ffffff').box(.5, .5, .14, x, 1.85, back + 4.5, '#c94f3d');
+        }
+        for (let i = 0; i <= lanes; i++) lines.push([-w / 2 + w * i / lanes, 0, .15, d - 8]);
+        k.lines(lines, .22, '#ffffff');
+        const sw = Math.min(w - 2, 24), sz = front - 3;
+        k.box(sw, .3, 5, 0, 0, sz, CONCRETE).posts(sw - .6, 2.8, 4.4, 4, METAL, .12).box(sw + 1, .25, 6, 0, 2.8, sz, '#1f5a39').box(sw - 1, 1, .2, 0, .3, sz - 2, WOOD);
+    }),
 };
 
 // ---------- Trees: drawn 10 m tall, then scaled to the height of each tree ----------
@@ -459,7 +496,7 @@ const person = {
     }, (k, { color }) => [-1, 1].forEach(s => k.box(.2, .3, .18, .03, 1.65, s * .4, color).box(.15, .75, .15, .15, 1.9, s * .3, SKIN)) ?? trunk(k, color)),
 };
 
-// walk: no vehicles. cover: posts and a roof along it. paint: names of the colours that can be changed.
+// walk: no vehicles. water: nobody walks or drives on it. cover: posts and a roof along it. paint: names of the colours that can be changed.
 const road = {
     asphalt: { label: 'Asphalt road', width: 8, color: '#5f6163', line: '#f1e9c8' },
     concrete: { label: 'Concrete road', width: 6, color: '#bdb8ac' },
@@ -467,6 +504,7 @@ const road = {
     dirt: { label: 'Dirt road', width: 5, color: '#a98a5f' },
     footpath: { label: 'Footpath', width: 2.5, color: '#d8ccb4', walk: true },
     covered_walk: { label: 'Footwalk with roof', width: 3, color: '#cfc9bc', roof: '#1f7a4c', paint: ['Floor', 'Roof'], posts: '#e8e6df', cover: true, walk: true },
+    creek: { label: 'Creek / river', width: 7, color: '#5d9fc4', water: true },
 };
 
 export const PRESETS = { building, road, tree, person, vehicle, facility };
