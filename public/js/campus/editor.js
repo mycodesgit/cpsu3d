@@ -90,7 +90,8 @@ export function mount(root, { catalog, urls, csrf, tab = 'building', viewer = nu
         camera.position.set(...from); controls.target.set(...at); controls.update();
         controls.enableDamping = true;
     };
-    const view3d = () => look([-260, 360, 520], [40, 0, 0]);
+    // The shared map opens over the Plaza and the admin road, seen from the athlete housing in the south-east
+    const view3d = () => viewer ? look([4.4, 138.2, 338.5], [-24.5, 0, 122]) : look([-260, 360, 520], [40, 0, 0]);
     const viewTop = () => look([controls.target.x, Math.max(120, camera.position.distanceTo(controls.target)), controls.target.z + 1], [controls.target.x, 0, controls.target.z]);
     view3d();
 
