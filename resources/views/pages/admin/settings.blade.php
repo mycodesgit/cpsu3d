@@ -55,7 +55,7 @@
                     'share_names' => 'Show the names of buildings',
                     'share_moving' => 'People and vehicles move',
                     'share_wheel' => 'Zoom with the mouse wheel (off: visitors hold Ctrl, so the page around the map can scroll)',
-                    'share_tour' => 'Cinematic tour: the camera glides from the Main Gate past every main building and plays in a loop (visitors can stop it, and it starts again after 20 seconds)',
+                    'share_tour' => 'Cinematic tour: a walk-through from the Main Gate past Administration, MPLC, the Gymnasium, the New Education Building, Ballo Hall, the Plaza, the Covered Court, Criminology, Agriculture and New Engineering, in a loop (visitors can stop it, and it starts again after 20 seconds)',
                 ] as $key => $label)
                     <div class="form-check mb-2">
                         <input class="form-check-input" type="checkbox" id="{{ $key }}" name="{{ $key }}" value="1" @checked($on($key))>

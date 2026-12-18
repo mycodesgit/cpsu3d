@@ -1082,10 +1082,14 @@ export function mount(root, { catalog, urls, csrf, tab = 'building', viewer = nu
         return { go: () => { if (intro) { aim(); start = performance.now(); } } };
     }
 
+    /** The stops of the cinematic tour, in order, after the main gate (by name: the biggest object whose name starts so) */
+    const TOUR = ['Administration', 'Multipurpose Learning Center', 'Gymnasium', 'New Education Building', 'Ballo Hall', 'Plaza',
+        'Multipurpose Covered Court', 'College of Criminology', 'College of Agriculture', 'New Engineering Building'];
+
     /**
-     * The cinematic tour of the shared map, in a loop: from the main gate past the biggest named buildings and places,
-     * in the shortest order. It slows down at each one and rises a little between them. Touching the map pauses it;
-     * it goes on by itself 20 seconds later. The Tour button plays or stops it.
+     * The cinematic tour of the shared map, in a loop: a walk-through inside the campus from the main gate past the
+     * buildings in TOUR, low above the roads. It slows down at each one. Touching the map pauses it; it goes on by itself
+     * 20 seconds later. The Tour button plays or stops it.
      */
     function cinematicTour() {
         const TAU = Math.PI * 2, wrap = a => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI, far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -1093,29 +1097,15 @@ export function mount(root, { catalog, urls, csrf, tab = 'building', viewer = nu
         const button = el('tour');
 
         function build() {
-            const all = [...objects.values()], gate = all.find(o => /main gate/i.test(o.name ?? '')) ?? all.find(o => o.preset === 'gate');
-            const best = new Map(); // the biggest of each name: one stop for 50 houses called "Faculty House"
-            all.forEach(o => {
-                if (o === gate || !o.name?.trim() || !['building', 'facility'].includes(o.type)) return;
-                const area = (o.width ?? 0) * (o.depth ?? 0) * (o.type === 'facility' ? .25 : 1), key = o.name.trim().toLowerCase();
-                if (area > (best.get(key)?.area ?? -1)) best.set(key, { o, area });
-            });
-            const stop = o => ({ x: o.x, z: o.z, y: Math.min((o.height ?? 4) * .4, 6), r: clamp(Math.max(o.width ?? 0, o.depth ?? 0) * 1.1 + 35, 45, 150) });
-            const rest = [...best.values()].sort((a, b) => b.area - a.area).slice(0, 14).map(({ o }) => stop(o));
-            stops = [gate ? { ...stop(gate), y: 4, r: 55 } : { x: -330.3, z: 522.4, y: 4, r: 55 }];
-            if (rest.length < 2) rest.push({ x: 0, z: 0, y: 3, r: 120 }, { x: -136, z: 11, y: 1, r: 140 });
-            while (rest.length) { const p = stops.at(-1); rest.sort((a, b) => far(p, a) - far(p, b)); stops.push(rest.shift()); }
-            // Untangle the loop (2-opt); the gate stays first
-            const n = stops.length, len = s => s.reduce((sum, a, i) => sum + far(a, s[(i + 1) % n]), 0);
-            for (let better = true; better;) {
-                better = false;
-                for (let i = 1; i < n - 1; i++) for (let j = i + 1; j < n; j++) {
-                    const tried = [...stops.slice(0, i), ...stops.slice(i, j + 1).reverse(), ...stops.slice(j + 1)];
-                    if (len(tried) < len(stops) - .01) { stops = tried; better = true; }
-                }
-            }
+            const all = [...objects.values()].filter(o => ['building', 'facility'].includes(o.type) && o.name?.trim());
+            const area = o => (o.width ?? 0) * (o.depth ?? 0);
+            const find = name => all.filter(o => o.name.trim().toLowerCase().startsWith(name.toLowerCase())).sort((a, b) => area(b) - area(a))[0];
+            const stop = o => ({ x: o.x, z: o.z, y: Math.min((o.height ?? 4) * .4, 5), r: clamp(Math.max(o.width ?? 0, o.depth ?? 0) * .8 + 30, 40, 110) });
+            const gate = find('Main Gate') ?? [...objects.values()].find(o => o.preset === 'gate');
+            stops = [gate ? { ...stop(gate), y: 4, r: 50 } : { x: -330.3, z: 522.4, y: 4, r: 50 }, ...TOUR.map(find).filter(Boolean).map(stop)];
+            if (stops.length < 3) stops.push({ x: 0, z: 0, y: 3, r: 90 }, { x: -136, z: 11, y: 1, r: 110 }); // a map without those buildings
             curve = new THREE.CatmullRomCurve3(stops.map(s => new THREE.Vector3(s.x, s.y, s.z)), true, 'centripetal');
-            times = stops.map((s, i) => clamp(far(s, stops[(i + 1) % n]) / 9, 8, 22)); // seconds from each stop to the next
+            times = stops.map((s, i) => clamp(far(s, stops[(i + 1) % stops.length]) / 11, 9, 50)); // seconds from each stop to the next
             total = times.reduce((a, b) => a + b, 0);
         }
 
@@ -1125,7 +1115,9 @@ export function mount(root, { catalog, urls, csrf, tab = 'building', viewer = nu
             while (i < times.length - 1 && s >= times[i]) s -= times[i++];
             const f = clamp(s / times[i], 0, 1), e = f - .85 * Math.sin(TAU * f) / TAU, u = (i + e) / stops.length; // slow near each stop
             const a = stops[i], b = stops[(i + 1) % stops.length], lift = Math.sin(Math.PI * f), d = curve.getTangent(u);
-            return { t: curve.getPoint(u), az: Math.atan2(-d.x, -d.z) + .7, el: (20 + lift * 12) * DEG, r: a.r + (b.r - a.r) * e + lift * 40 };
+            const t = curve.getPoint(u), r = a.r + (b.r - a.r) * e + lift * 15;
+            // Low, like walking through, but never lower than 16 m: above the roofs
+            return { t, az: Math.atan2(-d.x, -d.z) + .6, el: Math.max((14 + lift * 6) * DEG, Math.asin(clamp((16 - t.y) / r, 0, 1))), r };
         }
 
         function tick(now) {
