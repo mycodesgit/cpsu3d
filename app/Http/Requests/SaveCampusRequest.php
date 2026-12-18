@@ -10,7 +10,7 @@ class SaveCampusRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true; // no login yet: check the admin here once there is one
+        return true; // the route is only open to signed-in accounts (login_auth)
     }
 
     public function rules(): array

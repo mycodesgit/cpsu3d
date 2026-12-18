@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Admin\CampusController;
 use App\Http\Controllers\Admin\SettingsController;
+use App\Http\Controllers\LoginController;
+use App\Http\Controllers\LogoutController;
 use App\Http\Controllers\SharedCampusController;
 use Illuminate\Support\Facades\Route;
 
@@ -16,9 +18,13 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::get('/', function () {
-    return view('welcome');
+// Login, the same as in misco-app
+Route::group(['middleware' => ['guest']], function () {
+    Route::get('/', fn () => redirect()->route('getLogin'));
+    Route::get('/login', [LoginController::class, 'getLogin'])->name('getLogin');
+    Route::post('/login', [LoginController::class, 'postLogin'])->middleware('throttle:login')->name('postLogin');
 });
+Route::post('/logout', [LogoutController::class, 'logout'])->middleware('login_auth')->name('logout');
 
 // The view-only map, also inside other websites. Without session or cookies: visitors do not need them.
 Route::withoutMiddleware([
@@ -32,8 +38,8 @@ Route::withoutMiddleware([
     Route::get('/campus-3d/objects', [SharedCampusController::class, 'objects'])->name('campus.shared.objects');
 });
 
-// Admin panel. No login yet: add the 'auth' middleware to this group before putting the site online.
-Route::prefix('admin')->name('admin.')->group(function () {
+// Admin panel: only for signed-in accounts
+Route::prefix('admin')->name('admin.')->middleware('login_auth')->group(function () {
     Route::get('/', [CampusController::class, 'dashboard'])->name('dashboard');
 
     Route::get('/campus', [CampusController::class, 'index'])->name('campus.index');

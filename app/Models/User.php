@@ -21,7 +21,15 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'role',
+        'ustatus',
     ];
+
+    /** Disabled (2) and deleted (3) accounts cannot use the admin panel. */
+    public function isBlocked(): bool
+    {
+        return in_array((int) $this->ustatus, [2, 3], true);
+    }
 
     /**
      * The attributes that should be hidden for serialization.
@@ -41,5 +49,6 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
+        'ustatus' => 'integer',
     ];
 }

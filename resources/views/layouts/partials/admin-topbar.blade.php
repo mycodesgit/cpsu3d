@@ -25,18 +25,18 @@
                 </span>
             </label>
         </li>
-        {{-- Placeholder user: show the real name, a profile link and Sign Out here once login is added --}}
+        {{-- The signed-in account, the menu and Sign Out --}}
         <li class="ms-3 dropdown">
-            <a href="#" role="button" class="text-body text-decoration-none" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Admin menu">
+            <a href="#" role="button" class="text-body text-decoration-none" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu">
                 <img src="{{ asset('uilibs/images/user.png') }}" alt="" class="avatar avatar-sm rounded-circle">
-                <span class="d-none d-sm-inline">Admin</span>
+                <span class="d-none d-sm-inline">{{ auth()->user()?->name ?? 'Admin' }}</span>
             </a>
             <div class="dropdown-menu dropdown-menu-end p-0" style="min-width: 220px;">
                 <div class="d-flex gap-3 align-items-center border-dashed border-bottom px-3 py-3">
                     <img src="{{ asset('uilibs/images/user.png') }}" alt="" class="avatar avatar-md rounded-circle">
                     <div>
-                        <h5 class="mb-0 small">Admin</h5>
-                        <p class="mb-0 small text-secondary">No login yet</p>
+                        <h5 class="mb-0 small">{{ auth()->user()?->name ?? 'Admin' }}</h5>
+                        <p class="mb-0 small text-secondary">{{ auth()->user()?->email }}</p>
                     </div>
                 </div>
                 <div class="p-3 d-flex flex-column gap-1 lh-lg">
@@ -46,6 +46,12 @@
                         </a>
                     @endforeach
                 </div>
+                <form method="POST" action="{{ route('logout') }}" class="border-top border-dashed p-3">
+                    @csrf
+                    <button type="submit" class="btn btn-link p-0 text-danger text-decoration-none">
+                        <i class="ti ti-logout"></i> <span>Sign Out</span>
+                    </button>
+                </form>
             </div>
         </li>
     </ul>
