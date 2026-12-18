@@ -263,6 +263,30 @@ function court(k, w, d, y) {
     });
 }
 
+/** The Philippine flag, w long (and w / 2 high), flying along +x from a pole at x. y is its bottom edge. */
+function philippineFlag(k, w, x, y, z) {
+    const h = w / 2, t = .05, gold = '#fcd116';
+    k.box(w, h / 2, t * 2, x + w / 2, y + h / 2, z, '#0038a8').box(w, h / 2, t * 2, x + w / 2, y, z, '#ce1126');
+    // White triangle at the pole, with the sun in its middle and a star in each corner, on both sides of the flag
+    const tip = x + h * .866, sx = x + h * .866 / 3, sy = y + h / 2, sun = h * .09, list = [], white = [];
+    const star = (cx, cy, r, q) => {
+        const p = i => { const a = Math.PI / 2 + i * Math.PI / 5, l = i % 2 ? r * .4 : r; return [cx + Math.cos(a) * l, cy + Math.sin(a) * l]; };
+        for (let i = 0; i < 10; i++) list.push([q(cx, cy), q(...p(i)), q(...p(i + 1))]);
+    };
+    [-1, 1].forEach(s => {
+        const q = (a, b, off = 2) => [a, b, z + s * (t + .01 * off)];
+        white.push([q(x, y + h, 1), q(x, y, 1), q(tip, sy, 1)]);
+        for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, b = (i + 1) / 16 * Math.PI * 2; list.push([q(sx, sy), q(sx + Math.cos(a) * sun, sy + Math.sin(a) * sun), q(sx + Math.cos(b) * sun, sy + Math.sin(b) * sun)]); }
+        for (let i = 0; i < 8; i++) {
+            const a = i / 8 * Math.PI * 2 + Math.PI / 8, n = .16;
+            list.push([q(sx + Math.cos(a - n) * sun, sy + Math.sin(a - n) * sun), q(sx + Math.cos(a + n) * sun, sy + Math.sin(a + n) * sun), q(sx + Math.cos(a) * sun * 2.1, sy + Math.sin(a) * sun * 2.1)]);
+        }
+        const r = h * .045;
+        star(x + r * 2.2, y + h - r * 3, r, q); star(x + r * 2.2, y + r * 3, r, q); star(tip - r * 3.4, sy, r, q);
+    });
+    k.faces(white, '#ffffff').faces(list, gold);
+}
+
 const STAGE_FLOOR = 1.3;
 
 /** draw() for a tree (one of the kinds in `tree`) in a box with seats */
@@ -316,10 +340,11 @@ const facility = {
         k.lines([[0, -d / 2 + 6, w - 12, t], [0, d / 2 - 6, w - 12, t], [-w / 2 + 6, 0, t, d - 12], [w / 2 - 6, 0, t, d - 12], [0, 0, t, d - 12]], .4);
         [-1, 1].forEach(s => k.box(.2, 2.4, .2, s * (w / 2 - 6), .3, -3.5, TRIM).box(.2, 2.4, .2, s * (w / 2 - 6), .3, 3.5, TRIM).box(.2, .2, 7.2, s * (w / 2 - 6), 2.7, 0, TRIM));
     }),
-    roundabout: F('Roundabout', 24, 24, 10, { Grass: '#6f9a4f', Flag: '#1f5a39' }, (k, { w, d, h, wall, roof }) => {
+    roundabout: F('Roundabout', 24, 24, 10, { Grass: '#6f9a4f', Pole: '#dddddd' }, (k, { w, d, h, wall, roof }) => {
         const r = Math.min(w, d) / 2;
         k.cyl(r, .95, 0, 0, 0, CONCRETE, r, 36).cyl(r * .5, 1.5, 0, 0, 0, TRIM, r * .5, 28).cyl(r * .46, 1.6, 0, 0, 0, wall, r * .46, 28);
-        k.cyl(.15, h, 0, 1, 0, '#dddddd').box(3.6, 2.2, .1, 1.9, h - 1.4, 0, roof);
+        k.cyl(.15, h, 0, 1, 0, roof).ball(.22, 0, h + 1.1, 0, '#d8b04a');
+        philippineFlag(k, 3.6, .15, h - 1, 0);
     }),
     plaza: F('Plaza / pavement', 20, 20, .3, { Floor: '#d2c8b4', Lines: '#b3a78f' }, (k, { w, d, wall, roof }) => {
         const list = [];
@@ -348,7 +373,7 @@ const facility = {
     }),
     fountain: F('Fountain', 8, 8, 3, { Stone: CONCRETE, Water: '#5fa8cf' }, (k, { w, d, h, wall, roof }) => { const r = Math.min(w, d) / 2; k.cyl(r, .8, 0, 0, 0, wall, r, 28).cyl(r * .88, .85, 0, 0, 0, roof, r * .88, 28).cyl(.4, h * .7, 0, 0, 0, TRIM).cyl(r * .2, .3, 0, h * .7, 0, TRIM, r * .4, 20).cyl(r * .34, .06, 0, h * .7 + .3, 0, '#8fcbe8', r * .34, 20); }),
     pond: F('Pond', 20, 14, .3, { Water: '#4f93b8', Edge: '#a89b7c' }, (k, { w, d, wall, roof }) => k.add(new THREE.CylinderGeometry(1, 1, .3, 36).scale(w / 2, 1, d / 2).translate(0, .15, 0), roof).add(new THREE.CylinderGeometry(1, 1, .36, 36).scale(w / 2 - .8, 1, d / 2 - .8).translate(0, .18, 0), wall)),
-    flagpole: F('Flagpole', 3, 3, 12, { Pole: '#e2e2e2', Base: CONCRETE }, (k, { h, wall, roof }) => k.cyl(1.4, .4, 0, 0, 0, roof).cyl(.12, h, 0, .4, 0, wall, .08, 8).box(3, .9, .08, 1.6, h - .6, 0, '#0038a8').box(3, .9, .08, 1.6, h - 1.5, 0, '#ce1126')),
+    flagpole: F('Flagpole', 3, 3, 12, { Pole: '#e2e2e2', Base: CONCRETE }, (k, { h, wall, roof }) => philippineFlag(k.cyl(1.4, .4, 0, 0, 0, roof).cyl(.12, h, 0, .4, 0, wall, .08, 8), 3, .1, h - 1.1, 0)),
     lamp: F('Lamp post', 2, 1, 6, { Pole: '#44494d', Lamp: '#ffe9a8' }, (k, { h, wall, roof }) => k.cyl(.12, h, 0, 0, 0, wall, .08, 8).box(1.8, .12, .12, .8, h - .1, 0, wall).box(.8, .15, .4, 1.4, h - .25, 0, roof)),
     bench: F('Bench', 2.4, .8, 1.2, { Seat: WOOD, Legs: DARK }, (k, { w, d, h, wall, roof }) => k.box(w, .12, d, 0, h * .42, 0, wall).box(w, h * .4, .1, 0, h * .55, -d / 2, wall).box(.15, h * .42, d, -w * .4, 0, 0, roof).box(.15, h * .42, d, w * .4, 0, 0, roof)),
     stage: { ...F('Open stage', 26, 13, 10, { Walls: '#f3eee2', Roof: '#1f5a39' }, (k, { w, d, h, wall, roof }) => {
@@ -480,6 +505,11 @@ const S = (label, color, shorts, ball, extra, play, draw) => ({ ...N(label, colo
 
 const person = {
     student: N('Student', '#ffffff', '#1f5a39', (k, { color }) => torso(k, color).box(.28, .6, .5, -.34, 1.15, 0, '#2f6fb5')),
+    // Blouse, a green skirt over bare legs, long hair down the back, and a bag on the shoulder
+    student_female: N('Student (female)', '#ffffff', SKIN, (k, { color }) => torso(k, color)
+        .cyl(.44, .55, 0, .5, 0, '#1f5a39', .3, 12)
+        .box(.16, .6, .5, -.2, 1.65, 0, HAIR)
+        .box(.08, .64, .06, .05, 1.22, .54, '#7a3b5a').box(.32, .3, .12, .05, .95, .6, '#c0587e')),
     employee: N('Employee', '#2f7a55', '#3a3f45', (k, { color }) => torso(k, color).box(.05, .3, .2, .22, 1.3, .12, '#ffffff')),
     faculty: N('Faculty', '#8c2f39', '#22262b', (k, { color }) => torso(k, color).box(.05, .55, .12, .22, 1.2, 0, '#f2b705').box(.5, .4, .12, .1, .75, .6, WOOD)),
     basketball: S('Basketball player', '#e0782f', '#26303a', { radius: .21, colours: ['#d9702b', '#d9702b', '#d9702b', '#8a3f14'] }, { roam: 7 }, ({ ball }, t) => {
