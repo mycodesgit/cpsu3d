@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Services\CampusSettings;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -35,7 +36,7 @@ class SettingsController extends Controller
         return view('pages.admin.settings', compact('settings', 'hasPassword', 'ready', 'isPublic'));
     }
 
-    public function share(Request $request): RedirectResponse
+    public function share(Request $request): RedirectResponse|JsonResponse
     {
         $data = $request->validateWithBag('share', [
             'share_title' => ['required', 'string', 'max:120'],
@@ -47,22 +48,27 @@ class SettingsController extends Controller
             $data[$switch] = $request->boolean($switch);
         }
 
-        return $this->store(fn () => $this->settings->save($data), 'Sharing settings saved');
+        // The page saves without reloading (AJAX): it shows the cleaned-up list of sites and the link card from this
+        return $this->store($request, fn () => $this->settings->save($data), 'Sharing settings saved', [
+            'share_enabled' => $data['share_enabled'],
+            'share_title' => $data['share_title'],
+            'share_sites' => implode("\n", $data['share_sites']),
+        ]);
     }
 
-    public function password(Request $request): RedirectResponse
+    public function password(Request $request): RedirectResponse|JsonResponse
     {
         $data = $request->validateWithBag('password', [
             'current_password' => ['nullable', 'string', 'max:200'],
             'password' => ['required', 'string', 'min:6', 'max:72', 'confirmed'],
         ]);
 
-        return $this->store(function () use ($data) {
+        return $this->store($request, function () use ($data) {
             if ($this->settings->hasPassword() && ! $this->settings->checkPassword($data['current_password'] ?? '')) {
                 throw ValidationException::withMessages(['current_password' => 'The current password is wrong.'])->errorBag('password');
             }
             $this->settings->setPassword($data['password']);
-        }, 'Restore password saved');
+        }, 'Restore password saved', ['has_password' => true]);
     }
 
     /** One site per line: "cpsu.edu.ph", "https://www.cpsu.edu.ph/news" or "*.cpsu.edu.ph". Only the site itself is kept. */
@@ -80,16 +86,20 @@ class SettingsController extends Controller
         return array_values(array_unique($sites));
     }
 
-    private function store(callable $action, string $message): RedirectResponse
+    /** Saves, then answers the page's AJAX call with JSON (or, without JavaScript, goes back to the page) */
+    private function store(Request $request, callable $action, string $message, array $saved = []): RedirectResponse|JsonResponse
     {
         try {
             $action();
         } catch (PDOException $e) {
             report($e);
+            $error = 'Not saved: the settings table is missing. Run: php artisan migrate';
 
-            return back()->with('error', 'Not saved: the settings table is missing. Run: php artisan migrate');
+            return $request->expectsJson() ? response()->json(['message' => $error], 500) : back()->with('error', $error);
         }
 
-        return redirect()->route('admin.settings')->with('success', $message);
+        return $request->expectsJson()
+            ? response()->json(['message' => $message, 'saved' => $saved])
+            : redirect()->route('admin.settings')->with('success', $message);
     }
 }

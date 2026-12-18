@@ -20,7 +20,7 @@
 
     <div class="row g-4 mb-6">
         <div class="col-lg-7">
-            <form method="POST" action="{{ route('admin.settings.share') }}" class="card p-4">
+            <form method="POST" action="{{ route('admin.settings.share') }}" class="card p-4" data-ajax="share">
                 @csrf
                 <h2 class="h5 fw-bold mb-1"><i class="ti ti-share"></i> Share and embed</h2>
                 <p class="text-muted small">Visitors can look around your saved map. They cannot change anything.</p>
@@ -63,14 +63,15 @@
                     </div>
                 @endforeach
 
-                <div class="mt-3"><button type="submit" class="btn btn-success" @disabled(! $ready)><i class="ti ti-device-floppy"></i> Save sharing</button></div>
+                <div class="mt-3"><button type="submit" class="btn btn-success" @disabled(! $ready)><i class="ti ti-device-floppy"></i> <span>Save sharing</span></button></div>
             </form>
         </div>
 
         <div class="col-lg-5">
             <div class="card p-4 mb-4">
                 <h2 class="h5 fw-bold mb-1"><i class="ti ti-code"></i> Link and embed code</h2>
-                @if ($settings['share_enabled'])
+                {{-- Both parts are on the page: saving without a reload shows one or the other --}}
+                <div data-share-on @if (! $settings['share_enabled']) hidden @endif>
                     @unless ($isPublic)
                         <div class="alert alert-warning small my-2">This address works only on this computer or network. To use it on other websites, put the project on a web host, then copy the code from there.</div>
                     @endunless
@@ -86,32 +87,31 @@
                     <textarea id="embedCode" class="form-control font-monospace small" rows="5" readonly data-url="{{ $url }}" data-title="{{ $settings['share_title'] }}"></textarea>
                     <div class="mt-2"><button type="button" class="btn btn-outline-secondary btn-sm" data-copy="embedCode">Copy the code</button></div>
                     <p class="form-text mb-0">Paste it into the HTML of the other website. The map there always shows what you saved last.</p>
-                @else
-                    <p class="text-muted small mb-0">Turn on "Share the 3D campus" and save. The link and the embed code then appear here.</p>
-                @endif
+                </div>
+                <p class="text-muted small mb-0" data-share-off @if ($settings['share_enabled']) hidden @endif>Turn on "Share the 3D campus" and save. The link and the embed code then appear here.</p>
             </div>
 
-            <form method="POST" action="{{ route('admin.settings.password') }}" class="card p-4">
+            <form method="POST" action="{{ route('admin.settings.password') }}" class="card p-4" data-ajax="password">
                 @csrf
                 <h2 class="h5 fw-bold mb-1"><i class="ti ti-lock"></i> Restore password</h2>
-                <p class="text-muted small">Asked before "Restore the original map" deletes your work. {{ $hasPassword ? 'A password is set.' : 'Restoring is blocked until you set one.' }}</p>
+                <p class="text-muted small">Asked before "Restore the original map" deletes your work. <span data-pass-state>{{ $hasPassword ? 'A password is set.' : 'Restoring is blocked until you set one.' }}</span></p>
 
-                @foreach (array_filter([
-                    'current_password' => $hasPassword ? ['Current password', 'current-password'] : null,
+                {{-- The current password is asked only once one is set (hidden and switched off until then) --}}
+                @foreach ([
+                    'current_password' => ['Current password', 'current-password'],
                     'password' => ['New password', 'new-password'],
                     'password_confirmation' => ['New password again', 'new-password'],
-                ]) as $name => [$label, $autocomplete])
-                    <div class="mb-3">
+                ] as $name => [$label, $autocomplete])
+                    @php $off = $name === 'current_password' && ! $hasPassword; @endphp
+                    <div class="mb-3" @if ($name === 'current_password') data-current @endif @if ($off) hidden @endif>
                         <label class="form-label" for="{{ $name }}">{{ $label }}</label>
-                        <input type="password" id="{{ $name }}" name="{{ $name }}" autocomplete="{{ $autocomplete }}" required @class(['form-control', 'is-invalid' => $pass->has($name)]) @if ($name === 'password') minlength="6" @endif>
+                        <input type="password" id="{{ $name }}" name="{{ $name }}" autocomplete="{{ $autocomplete }}" required @disabled($off) @class(['form-control', 'is-invalid' => $pass->has($name)]) @if ($name === 'password') minlength="6" @endif>
                         <div class="invalid-feedback">{{ $pass->first($name) }}</div>
                     </div>
                 @endforeach
 
-                <div><button type="submit" class="btn btn-success" @disabled(! $ready)>{{ $hasPassword ? 'Change password' : 'Set password' }}</button></div>
-                @if ($hasPassword)
-                    <p class="form-text mb-0">Forgot it? Run <code>php artisan campus:forget-password</code>, then set a new one.</p>
-                @endif
+                <div><button type="submit" class="btn btn-success" @disabled(! $ready)><span>{{ $hasPassword ? 'Change password' : 'Set password' }}</span></button></div>
+                <p class="form-text mb-0" data-forgot @unless ($hasPassword) hidden @endunless>Forgot it? Run <code>php artisan campus:forget-password</code>, then set a new one.</p>
             </form>
         </div>
     </div>
@@ -124,6 +124,57 @@
             const safe = text => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
             const show = () => { code.value = `<iframe src="${safe(code.dataset.url)}" title="${safe(code.dataset.title)}" style="width:100%;height:${height.value}px;border:0" loading="lazy" allow="fullscreen"></iframe>`; };
             if (code) { height.addEventListener('change', show); show(); }
+
+            // Saving without reloading the page
+            const after = {
+                share: (form, saved) => {
+                    form.querySelector('[name="share_sites"]').value = saved.share_sites; // as the server cleaned it up
+                    document.querySelector('[data-share-on]').hidden = !saved.share_enabled;
+                    document.querySelector('[data-share-off]').hidden = saved.share_enabled;
+                    if (code) { code.dataset.title = saved.share_title; show(); }
+                },
+                password: form => {
+                    form.reset();
+                    const current = form.querySelector('[data-current]');
+                    current.hidden = false; current.querySelector('input').disabled = false;
+                    form.querySelector('[data-pass-state]').textContent = 'A password is set.';
+                    form.querySelector('[data-forgot]').hidden = false;
+                    form.querySelector('button[type="submit"] span').textContent = 'Change password';
+                },
+            };
+            document.querySelectorAll('form[data-ajax]').forEach(form => form.addEventListener('submit', async e => {
+                e.preventDefault();
+                const button = form.querySelector('button[type="submit"]'), label = button.querySelector('span'), text = label.textContent;
+                if (button.disabled) return;
+                button.disabled = true; label.textContent = 'Saving…';
+                form.querySelectorAll('.is-invalid').forEach(input => input.classList.remove('is-invalid'));
+                try {
+                    const response = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+                    const data = await response.json().catch(() => ({}));
+                    if (response.ok) {
+                        label.textContent = text; // before after(), which may change it
+                        after[form.dataset.ajax](form, data.saved ?? {});
+                        toastr.success(data.message ?? 'Saved');
+                    } else if (response.status === 422 && data.errors) {
+                        for (const [name, [message]] of Object.entries(data.errors)) {
+                            const input = form.querySelector(`[name="${name}"]`);
+                            if (!input) continue;
+                            input.classList.add('is-invalid');
+                            const feedback = input.parentElement.querySelector('.invalid-feedback');
+                            if (feedback) feedback.textContent = message;
+                        }
+                        toastr.error(Object.values(data.errors)[0][0]);
+                        form.querySelector('.is-invalid')?.focus();
+                    } else {
+                        toastr.error(response.status === 419 ? 'The page has expired. Reload the page, then save again.' : (data.message ?? `Not saved (error ${response.status}).`));
+                    }
+                } catch (error) {
+                    toastr.error('Not saved: the server could not be reached.');
+                } finally {
+                    button.disabled = false;
+                    if (label.textContent === 'Saving…') label.textContent = text;
+                }
+            }));
 
             document.querySelectorAll('[data-copy]').forEach(button => button.addEventListener('click', async () => {
                 const field = document.getElementById(button.dataset.copy);
