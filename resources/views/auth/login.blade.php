@@ -18,7 +18,18 @@
 <body class="login-b">
     <a class="skip-link" href="#login-form">Skip to login form</a>
 
-    <main class="loginb-wrap">
+    <main class="loginb-wrap login-campus {{ $island ? '' : 'no-island' }}">
+        @if ($island)
+            {{-- The floating campus (public/js/campus/island.js). Decoration only: screen readers skip it. --}}
+            <section class="campus-stage" aria-hidden="true">
+                <div class="campus-canvas" id="campusIsland"></div>
+                <div class="campus-caption">
+                    <strong>Central Philippines State University</strong>
+                    <span>Main Campus · Campus 3D</span>
+                </div>
+            </section>
+        @endif
+
         <div class="loginb-card">
             <span class="loginb-logo" aria-hidden="true"><img src="{{ asset('uilibs/images/cpsulogov4.png') }}" alt="" width="64" height="64"></span>
             <h1>Log in</h1>
@@ -92,6 +103,22 @@
     <script type="text/javascript" src="{{ asset('uilibs/js/main.js') }}"></script>
     <script src="{{ asset('uilibs/plugins/jquery/jquery.min.js') }}"></script>
     <script src="{{ asset('uilibs/js/login.js') }}?v={{ @filemtime(public_path('uilibs/js/login.js')) }}"></script>
+    @if ($island)
+        <script type="application/json" id="campusIslandData">@json($island)</script>
+        @php($module = fn ($file) => asset("js/campus/{$file}") . '?v=' . @filemtime(public_path("js/campus/{$file}")))
+        <script type="module">
+            const host = document.getElementById('campusIsland');
+            try {
+                const [catalog, { floatIsland }] = await Promise.all([import(@json($module('catalog.js'))), import(@json($module('island.js')))]);
+                if (!floatIsland(host, JSON.parse(document.getElementById('campusIslandData').textContent), catalog)) throw new Error('No WebGL');
+                host.closest('.campus-stage').classList.add('is-ready');
+            } catch (e) {
+                // Without 3D the form is shown alone, in the middle
+                console.warn('The floating campus could not be drawn:', e);
+                host.closest('.login-campus').classList.add('no-island');
+            }
+        </script>
+    @endif
     <script>
         // Some browsers restore this page from memory on Back, even with no-store.
         // Ask the server again, which sends a logged-in user to the dashboard.

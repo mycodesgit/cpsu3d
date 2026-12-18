@@ -193,3 +193,57 @@ body.login-b {
 
 /* Campus 3D: a green message after signing out */
 .loginb-alert.loginb-alert-success { background: #ecfdf3; border-color: #bbf7d0; color: #046706; }
+
+/* Campus 3D: the floating campus beside the form (public/js/campus/island.js) */
+.login-campus { gap: 1rem; }
+.login-campus.no-island .campus-stage { display: none; }
+.campus-stage {
+  position: relative;
+  width: 100%;
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity .8s ease, transform .8s ease;
+}
+.campus-stage.is-ready { opacity: 1; transform: none; }
+.campus-stage::before { /* soft light behind the island */
+  content: "";
+  position: absolute; inset: 8% 6% 14%;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, .85), rgba(255, 255, 255, 0) 70%);
+  pointer-events: none;
+}
+.campus-canvas { position: absolute; inset: 0; }
+.campus-canvas canvas { display: block; width: 100%; height: 100%; }
+.campus-caption {
+  position: absolute; left: 0; right: 0; bottom: .25rem;
+  display: flex; flex-direction: column; align-items: center; gap: .1rem;
+  text-align: center; color: var(--login-muted); font-size: .78rem; pointer-events: none;
+}
+.campus-caption strong { color: var(--login-green-dark); font-size: .95rem; letter-spacing: -0.01em; }
+
+/* Phones and tablets: the island above the form */
+@media (max-width: 991.98px) {
+  .login-campus { flex-direction: column; justify-content: flex-start; }
+  .campus-stage { max-width: 560px; height: 300px; flex: none; }
+}
+@media (max-width: 575.98px) {
+  .campus-stage { height: 230px; }
+  .campus-caption span { display: none; }
+}
+
+/* Laptops and desktops: the island on the left, the form on the right */
+@media (min-width: 992px) {
+  .login-campus:not(.no-island) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(360px, 420px);
+    align-items: center;
+    gap: 2.5rem;
+    width: 100%;
+    max-width: 1360px;
+    margin: 0 auto;
+  }
+  .campus-stage { height: min(80vh, 760px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .campus-stage { transition: none; transform: none; }
+}
