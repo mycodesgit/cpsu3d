@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use Illuminate\Support\Str;
 
 class User extends Authenticatable
 {
@@ -24,6 +25,14 @@ class User extends Authenticatable
         'role',
         'ustatus',
     ];
+
+    /** Every new account gets a remember token (see the migration fill_remember_token_of_users) */
+    protected static function booted(): void
+    {
+        static::creating(function (User $user) {
+            $user->remember_token ??= Str::random(60);
+        });
+    }
 
     /** Disabled (2) and deleted (3) accounts cannot use the admin panel. */
     public function isBlocked(): bool
