@@ -85,13 +85,16 @@ export function mount(root, { catalog, urls, csrf, tab = 'building', viewer = nu
     const camera = new THREE.PerspectiveCamera(45, 1, 1, 4000);
     const controls = new OrbitControls(camera, renderer.domElement);
     Object.assign(controls, { enableDamping: true, maxPolarAngle: 1.5, minDistance: 8, maxDistance: 1600, zoomToCursor: true, screenSpacePanning: false });
+    let intro = null; // the opening flight of the shared map, while it plays: a function of the time
     const look = (from, at) => {
+        intro = null;
         controls.enableDamping = false; controls.update(); // stops a camera that is still gliding
         camera.position.set(...from); controls.target.set(...at); controls.update();
         controls.enableDamping = true;
     };
-    // The shared map opens over the Plaza and the admin road, seen from the athlete housing in the south-east
-    const view3d = () => viewer ? look([4.4, 138.2, 338.5], [-24.5, 0, 122]) : look([-260, 360, 520], [40, 0, 0]);
+    // The shared map ends its opening flight over the Plaza and the admin road, seen from the athlete housing in the south-east
+    const SHARED_VIEW = [[4.4, 138.2, 338.5], [-24.5, 0, 122]];
+    const view3d = () => viewer ? look(...SHARED_VIEW) : look([-260, 360, 520], [40, 0, 0]);
     const viewTop = () => look([controls.target.x, Math.max(120, camera.position.distanceTo(controls.target)), controls.target.z + 1], [controls.target.x, 0, controls.target.z]);
     view3d();
 
@@ -1035,7 +1038,43 @@ export function mount(root, { catalog, urls, csrf, tab = 'building', viewer = nu
 
     const clock = new THREE.Clock();
     let playTime = 0;
+    /**
+     * The opening of the shared map: the camera starts low in front of the Main Gate Entrance, circles it once, then
+     * rises and flies up the admin road while it finishes the turn, and stops at SHARED_VIEW. It waits at the gate until
+     * the map is loaded (`go`). Any click, touch or wheel on the map stops it where it is.
+     */
+    function flyIn() {
+        const ease = t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+        const sphere = ([px, py, pz], [x, y, z]) => { const dx = px - x, dy = py - y, dz = pz - z, flat = Math.hypot(dx, dz); return { x, y, z, az: Math.atan2(dx, dz), el: Math.atan2(dy, flat), r: Math.hypot(flat, dy) }; };
+        const to = sphere(...SHARED_VIEW);
+        let from, turn, start = null;
+        const aim = () => {
+            const all = [...objects.values()], gate = all.find(o => /main gate/i.test(o.name ?? '')) ?? all.find(o => o.preset === 'gate');
+            const [x, z, rot] = gate ? [gate.x, gate.z, (gate.rotation || 0) * DEG] : [-330.3, 522.4, 30 * DEG];
+            // In front of the gate (its front faces +z), outside the campus, a little above the road
+            from = { x, y: 4, z, az: Math.atan2(-Math.sin(rot), Math.cos(rot)), el: 12 * DEG, r: 58 };
+            turn = ((to.az - from.az) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) + Math.PI * 2; // one full turn, and the rest of the way
+        };
+        const place = t => {
+            const a = ease(t), b = ease(clamp((t - .3) / .7, 0, 1)), mix = (p, q) => p + (q - p) * b; // the flight starts after the first part of the turn
+            const az = from.az + turn * a, el = mix(from.el, to.el), r = mix(from.r, to.r), x = mix(from.x, to.x), y = mix(from.y, to.y), z = mix(from.z, to.z);
+            controls.target.set(x, y, z);
+            camera.position.set(x + Math.sin(az) * Math.cos(el) * r, y + Math.sin(el) * r, z + Math.cos(az) * Math.cos(el) * r);
+        };
+        const stop = () => { intro = null; controls.enableDamping = true; };
+        aim();
+        controls.enableDamping = false;
+        intro = now => {
+            const t = start === null ? 0 : clamp((now - start) / 10000, 0, 1);
+            place(t);
+            if (t >= 1) stop();
+        };
+        ['pointerdown', 'wheel', 'touchstart'].forEach(type => on(view, type, () => { if (intro) stop(); }, { capture: true }));
+        return { go: () => { if (intro) { aim(); start = performance.now(); } } };
+    }
+
     function frame() {
+        intro?.(performance.now());
         const dt = Math.min(clock.getDelta(), .1);
         controls.update();
         if (pointer) { const e = pointer; pointer = null; pointerMoved(e); }
@@ -1070,7 +1109,9 @@ export function mount(root, { catalog, urls, csrf, tab = 'building', viewer = nu
         showTab(TYPES[tab] ? tab : 'building');
         setTool('select');
     }
-    load().then(() => { el('loading').hidden = true; }, e => { el('loading').textContent = `The campus could not be loaded. ${e.message}`; });
+    // The shared map in 3D opens with a flight from the main gate (not when the visitor asked for less motion)
+    const flight = viewer && !viewer.top && !matchMedia('(prefers-reduced-motion: reduce)').matches ? flyIn() : null;
+    load().then(() => { el('loading').hidden = true; flight?.go(); }, e => { el('loading').textContent = `The campus could not be loaded. ${e.message}`; if (intro) look(...SHARED_VIEW); });
     renderer.setAnimationLoop(frame);
     root.dataset.ready = '1';
 }
