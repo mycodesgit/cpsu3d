@@ -946,6 +946,15 @@ export function mount(root, { catalog, urls, csrf, tab = 'building', viewer = nu
     if (viewer) {
         const closer = part => { camera.position.lerp(controls.target, part); };
         Object.assign(buttons, {
+            // Hand: one finger or the left button slides the map instead of turning it
+            hand: () => {
+                const on = tool !== 'hand';
+                setTool(on ? 'hand' : 'orbit');
+                el('hand').classList.toggle('active', on);
+                el('hand').setAttribute('aria-pressed', on);
+                const help = root.querySelector('[data-c3d="help"]');
+                if (help) help.textContent = (help.dataset.turn ??= help.textContent).replace('Drag to turn, right-drag to slide', on ? 'Drag to slide, middle-drag to turn' : 'Drag to turn, right-drag to slide');
+            },
             zoomIn: () => closer(.3), zoomOut: () => { if (camera.position.distanceTo(controls.target) < 1100) closer(-.4); },
             full: () => { if (document.fullscreenElement) document.exitFullscreen(); else root.requestFullscreen?.().catch(() => {}); },
         });
@@ -1073,6 +1082,82 @@ export function mount(root, { catalog, urls, csrf, tab = 'building', viewer = nu
         return { go: () => { if (intro) { aim(); start = performance.now(); } } };
     }
 
+    /**
+     * The cinematic tour of the shared map, in a loop: from the main gate past the biggest named buildings and places,
+     * in the shortest order. It slows down at each one and rises a little between them. Touching the map pauses it;
+     * it goes on by itself 20 seconds later. The Tour button plays or stops it.
+     */
+    function cinematicTour() {
+        const TAU = Math.PI * 2, wrap = a => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI, far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+        let stops, curve, times, total, at = 0, last = null, cur = null, idle = 0;
+        const button = el('tour');
+
+        function build() {
+            const all = [...objects.values()], gate = all.find(o => /main gate/i.test(o.name ?? '')) ?? all.find(o => o.preset === 'gate');
+            const best = new Map(); // the biggest of each name: one stop for 50 houses called "Faculty House"
+            all.forEach(o => {
+                if (o === gate || !o.name?.trim() || !['building', 'facility'].includes(o.type)) return;
+                const area = (o.width ?? 0) * (o.depth ?? 0) * (o.type === 'facility' ? .25 : 1), key = o.name.trim().toLowerCase();
+                if (area > (best.get(key)?.area ?? -1)) best.set(key, { o, area });
+            });
+            const stop = o => ({ x: o.x, z: o.z, y: Math.min((o.height ?? 4) * .4, 6), r: clamp(Math.max(o.width ?? 0, o.depth ?? 0) * 1.1 + 35, 45, 150) });
+            const rest = [...best.values()].sort((a, b) => b.area - a.area).slice(0, 14).map(({ o }) => stop(o));
+            stops = [gate ? { ...stop(gate), y: 4, r: 55 } : { x: -330.3, z: 522.4, y: 4, r: 55 }];
+            if (rest.length < 2) rest.push({ x: 0, z: 0, y: 3, r: 120 }, { x: -136, z: 11, y: 1, r: 140 });
+            while (rest.length) { const p = stops.at(-1); rest.sort((a, b) => far(p, a) - far(p, b)); stops.push(rest.shift()); }
+            // Untangle the loop (2-opt); the gate stays first
+            const n = stops.length, len = s => s.reduce((sum, a, i) => sum + far(a, s[(i + 1) % n]), 0);
+            for (let better = true; better;) {
+                better = false;
+                for (let i = 1; i < n - 1; i++) for (let j = i + 1; j < n; j++) {
+                    const tried = [...stops.slice(0, i), ...stops.slice(i, j + 1).reverse(), ...stops.slice(j + 1)];
+                    if (len(tried) < len(stops) - .01) { stops = tried; better = true; }
+                }
+            }
+            curve = new THREE.CatmullRomCurve3(stops.map(s => new THREE.Vector3(s.x, s.y, s.z)), true, 'centripetal');
+            times = stops.map((s, i) => clamp(far(s, stops[(i + 1) % n]) / 9, 8, 22)); // seconds from each stop to the next
+            total = times.reduce((a, b) => a + b, 0);
+        }
+
+        /** Where the camera wants to be at T seconds into the loop: behind the way it goes and a little to the side */
+        function pose(T) {
+            let i = 0, s = T;
+            while (i < times.length - 1 && s >= times[i]) s -= times[i++];
+            const f = clamp(s / times[i], 0, 1), e = f - .85 * Math.sin(TAU * f) / TAU, u = (i + e) / stops.length; // slow near each stop
+            const a = stops[i], b = stops[(i + 1) % stops.length], lift = Math.sin(Math.PI * f), d = curve.getTangent(u);
+            return { t: curve.getPoint(u), az: Math.atan2(-d.x, -d.z) + .7, el: (20 + lift * 12) * DEG, r: a.r + (b.r - a.r) * e + lift * 40 };
+        }
+
+        function tick(now) {
+            const dt = last === null ? 0 : Math.min((now - last) / 1000, .1), want = pose(at = (at + dt) % total), k = 1 - Math.exp(-dt * 1.5);
+            last = now;
+            if (!cur) cur = want;
+            else { cur.t.lerp(want.t, k); cur.az += wrap(want.az - cur.az) * k; cur.el += (want.el - cur.el) * k; cur.r += (want.r - cur.r) * k; }
+            controls.target.copy(cur.t);
+            camera.position.set(cur.t.x + Math.sin(cur.az) * Math.cos(cur.el) * cur.r, cur.t.y + Math.sin(cur.el) * cur.r, cur.t.z + Math.cos(cur.az) * Math.cos(cur.el) * cur.r);
+        }
+
+        const show = on => { button.classList.toggle('active', on); button.setAttribute('aria-pressed', on); button.textContent = on ? '❚❚ Tour' : '▶ Tour'; };
+        function play() {
+            clearTimeout(idle); idle = 0;
+            // Glides on from wherever the visitor left the camera
+            const o = camera.position.clone().sub(controls.target), flat = Math.hypot(o.x, o.z);
+            cur = at || intro ? { t: controls.target.clone(), az: Math.atan2(o.x, o.z), el: Math.atan2(o.y, flat), r: o.length() } : null;
+            last = null; controls.enableDamping = false; intro = tick; show(true);
+        }
+        function stop(again) {
+            if (intro === tick) intro = null;
+            controls.enableDamping = true; show(false);
+            clearTimeout(idle); idle = again ? setTimeout(play, 20000) : 0;
+        }
+        on(button, 'click', () => intro === tick ? stop(false) : play());
+        ['pointerdown', 'wheel', 'touchstart'].forEach(type => on(view, type, e => {
+            if (e.target.closest?.('[data-c3d="tour"]')) return;
+            if (intro === tick || idle) stop(true);
+        }, { capture: true }));
+        return { start: auto => { build(); if (auto) play(); } };
+    }
+
     function frame() {
         intro?.(performance.now());
         const dt = Math.min(clock.getDelta(), .1);
@@ -1109,9 +1194,10 @@ export function mount(root, { catalog, urls, csrf, tab = 'building', viewer = nu
         showTab(TYPES[tab] ? tab : 'building');
         setTool('select');
     }
-    // The shared map in 3D opens with a flight from the main gate (not when the visitor asked for less motion)
-    const flight = viewer && !viewer.top && !matchMedia('(prefers-reduced-motion: reduce)').matches ? flyIn() : null;
-    load().then(() => { el('loading').hidden = true; flight?.go(); }, e => { el('loading').textContent = `The campus could not be loaded. ${e.message}`; if (intro) look(...SHARED_VIEW); });
+    // The shared map in 3D opens with a flight from the main gate, or plays the tour (not by itself when the visitor asked for less motion)
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, tour = viewer?.tour ? cinematicTour() : null;
+    const flight = viewer && !viewer.top && !tour && !calm ? flyIn() : null;
+    load().then(() => { el('loading').hidden = true; flight?.go(); tour?.start(!calm); }, e => { el('loading').textContent = `The campus could not be loaded. ${e.message}`; if (intro) look(...SHARED_VIEW); });
     renderer.setAnimationLoop(frame);
     root.dataset.ready = '1';
 }

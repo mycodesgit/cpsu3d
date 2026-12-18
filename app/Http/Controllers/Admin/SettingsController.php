@@ -43,7 +43,7 @@ class SettingsController extends Controller
             'share_sites' => ['nullable', 'string', 'max:2000'],
         ]);
         $data['share_sites'] = $this->sites($data['share_sites'] ?? '');
-        foreach (['share_enabled', 'share_names', 'share_moving', 'share_wheel'] as $switch) {
+        foreach (['share_enabled', 'share_names', 'share_moving', 'share_wheel', 'share_tour'] as $switch) {
             $data[$switch] = $request->boolean($switch);
         }
 

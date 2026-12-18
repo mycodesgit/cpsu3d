@@ -16,6 +16,7 @@ class CampusSettings
         'share_names' => true,
         'share_moving' => true,
         'share_wheel' => true,             // false: only Ctrl + wheel zooms, so the page around it can scroll
+        'share_tour' => false,             // a cinematic tour of the campus that plays in a loop
     ];
 
     private const PASSWORD = 'restore_password'; // a hash; never part of all()
